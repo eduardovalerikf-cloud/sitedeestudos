@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KronoOS — Gestão de Estudos & Finanças</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.427.0/dist/umd/lucide.min.js"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            tec: {
+              blue: '#0066cc',
+              hover: '#0052a3',
+              light: '#e6f0fa',
+              dark: '#3b82f6'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Variáveis de tema (Modo Claro padrão estilo TEC Concursos & Modo Escuro) */
+    :root {
+      --bg-base: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-elevated: #f8fafc;
+      --border-subtle: #e2e8f0;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --accent: #0066cc;
+      --accent-hover: #0052a3;
+      --accent-soft: #e6f0fa;
+      --accent-border: #bfdbfe;
+      --accent-text: #0052a3;
+    }
+
+    html.dark {
+      --bg-base: #0b0d11;
+      --bg-card: #141820;
+      --bg-elevated: #1c222d;
+      --border-subtle: #232936;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(59, 130, 246, 0.35);
+      --accent-text: #60a5fa;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* Transições suaves */
+    .tab-panel { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .nav-item.active {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent-border);
+      font-weight: 500;
+    }
+    .nav-item.active i, .nav-item.active svg { color: var(--accent); }
+
+    html:not(.dark) input, html:not(.dark) select, html:not(.dark) textarea { color-scheme: light; }
+    html.dark input, html.dark select, html.dark textarea { color-scheme: dark; }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.2);
+    }
+
+    .toast-enter { animation: slideUp 0.25s ease-out forwards; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Utilitários semânticos baseados em CSS vars */
+    .surface-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+    }
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-subtle);
+    }
+    .text-main { color: var(--text-primary); }
+    .text-muted { color: var(--text-secondary); }
+    .border-main { border-color: var(--border-subtle); }
+    .btn-primary {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background-color: var(--accent-hover); }
+  </style>
+</head>
+<body class="min-h-screen flex">
+
+  <!-- Overlay mobile -->
+  <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- Barra Lateral Fixa -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 surface-card border-r border-main flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+    <!-- Logo -->
+    <div class="h-16 px-5 flex items-center justify-between border-b border-main">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg btn-primary flex items-center justify-center font-bold shadow-sm">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-semibold tracking-wide text-main">Krono<span class="text-[#0066cc] dark:text-[#3b82f6]">OS</span></h1>
+          <p class="text-[11px] text-muted leading-none">Estudos & Finanças</p>
+        </div>
+      </div>
+      <button class="lg:hidden text-muted hover:text-main p-1" onclick="toggleSidebar(false)">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Navegação -->
+    <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+      <p class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted opacity-75">Principal</p>
+      <button data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Visão Geral
+      </button>
+      <button data-tab="cronograma" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="calendar-days" class="w-4 h-4"></i> Cronograma
+      </button>
+      <button data-tab="revisoes" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="repeat" class="w-4 h-4"></i> Revisões
+      </button>
+      <button data-tab="horas" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="clock" class="w-4 h-4"></i> Horas de Estudo
+      </button>
+      <button data-tab="simulados" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="file-check-2" class="w-4 h-4"></i> Simulados
+      </button>
+
+      <p class="px-3 pt-4 mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted opacity-75">Organização</p>
+      <button data-tab="anotacoes" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="notebook-pen" class="w-4 h-4"></i> Anotações
+      </button>
+      <button data-tab="financas" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-sm text-muted hover:text-main hover:bg-[#f1f5f9] dark:hover:bg-[#1c222d] transition">
+        <i data-lucide="wallet" class="w-4 h-4"></i> Finanças
+      </button>
+    </nav>
+
+    <!-- Backup no Rodapé -->
+    <div class="p-3 border-t border-main space-y-2">
+      <div class="flex gap-2">
+        <button onclick="exportBackup()" class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg surface-elevated border border-main hover:border-[#0066cc] text-xs text-muted hover:text-main transition" title="Exportar Backup JSON">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar
+        </button>
+        <label class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg surface-elevated border border-main hover:border-[#0066cc] text-xs text-muted hover:text-main transition cursor-pointer" title="Importar Backup JSON">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar
+          <input type="file" accept=".json" class="hidden" onchange="importBackup(event)" />
+        </label>
+      </div>
+      <p class="text-[10px] text-center text-muted opacity-70">Salvo automaticamente no navegador</p>
+    </div>
+  </aside>
+
+  <!-- Conteúdo Principal -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Topbar -->
+    <header class="sticky top-0 z-30 h-16 surface-card/90 backdrop-blur border-b border-main px-4 lg:px-8 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button class="lg:hidden p-2 rounded-lg surface-elevated border border-main text-muted hover:text-main" onclick="toggleSidebar(true)">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div>
+          <h2 id="pageTitle" class="text-base lg:text-lg font-semibold text-main">Visão Geral</h2>
+          <p id="pageSubtitle" class="text-xs text-muted hidden sm:block">Resumo do seu desempenho de estudos e finanças.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 text-xs text-muted">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-elevated border border-main">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-[#0066cc] dark:text-[#3b82f6]"></i>
+          <span id="todayDateLabel"></span>
+        </span>
+        <!-- Botão Alternar Tema Claro / Escuro -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg surface-elevated border border-main hover:border-[#0066cc] text-main transition" title="Alternar entre modo claro e escuro">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4 text-[#0066cc] dark:text-[#3b82f6]"></i>
+          <span id="themeLabel" class="hidden sm:inline font-medium">Escuro</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Área das Abas -->
+    <main class="flex-1 p-4 lg:p-8 max-w-[1600px] w-full mx-auto">
+
+      <!-- ==================== 1. DASHBOARD ==================== -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" id="dashboardCards"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Gráfico últimos 7 dias -->
+          <div class="lg:col-span-2 surface-card border border-main rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-semibold text-main">Horas Estudadas — Últimos 7 dias</h3>
+                <p class="text-xs text-muted">Acompanhe sua constância diária</p>
+              </div>
+              <button onclick="switchTab('horas')" class="text-xs text-[#0066cc] dark:text-[#60a5fa] hover:underline flex items-center gap-1 font-medium">
+                Ver detalhes <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="h-64 w-full relative">
+              <canvas id="dashHoursChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Atalhos + Resumo do dia -->
+          <div class="surface-card border border-main rounded-xl p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-semibold text-main mb-1">Resumo de Hoje</h3>
+              <p class="text-xs text-muted mb-3">Tarefas do cronograma ativo e revisões pendentes</p>
+              <div id="dashTodayList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+            </div>
+            <div class="pt-3 border-t border-main grid grid-cols-2 gap-2">
+              <button onclick="switchTab('horas')" class="px-3 py-2 rounded-lg btn-primary text-xs font-medium transition flex items-center justify-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Registrar Horas
+              </button>
+              <button onclick="switchTab('cronograma')" class="px-3 py-2 rounded-lg surface-elevated border border-main hover:border-[#0066cc] text-xs font-medium text-main transition flex items-center justify-center gap-1.5">
+                <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Cronograma
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. CRONOGRAMA ==================== -->
+      <section id="tab-cronograma" class="tab-panel hidden space-y-5">
+        <!-- Barra de Controle de Múltiplos Cronogramas -->
+        <div class="surface-card border border-main rounded-xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2" id="scheduleTabs"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openScheduleModal()" class="px-3 py-2 rounded-lg btn-primary text-xs font-medium transition flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo Cronograma
+            </button>
+            <button onclick="renameCurrentSchedule()" class="px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-muted hover:text-main transition" title="Renomear cronograma ativo">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="deleteCurrentSchedule()" class="px-3 py-2 rounded-lg surface-elevated border border-main hover:border-red-400 text-xs text-muted hover:text-red-500 transition" title="Excluir cronograma ativo">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Navegação da Semana -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button onclick="changeScheduleWeek(-1)" class="p-2 rounded-lg surface-card border border-main text-muted hover:text-main transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="scheduleWeekLabel" class="px-3 py-1.5 rounded-lg surface-card border border-main text-xs font-medium text-main"></span>
+            <button onclick="changeScheduleWeek(1)" class="p-2 rounded-lg surface-card border border-main text-muted hover:text-main transition">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+            <button onclick="resetScheduleWeek()" class="px-3 py-1.5 rounded-lg surface-elevated border border-main text-xs text-muted hover:text-main transition">Hoje</button>
+          </div>
+          <p class="text-xs text-muted flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#0066cc] dark:bg-[#3b82f6]"></span> Revisões programadas aparecem automaticamente nos dias correspondentes
+          </p>
+        </div>
+
+        <!-- Grade Semanal (Segunda a Domingo) -->
+        <div id="weeklyGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-3"></div>
+      </section>
+
+      <!-- ==================== 3. REVISÕES ==================== -->
+      <section id="tab-revisoes" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Formulário de Cadastro/Edição -->
+          <div class="surface-card border border-main rounded-xl p-5 shadow-sm h-fit">
+            <h3 id="revFormTitle" class="text-sm font-semibold text-main mb-1">Nova Revisão Programada</h3>
+            <p class="text-xs text-muted mb-4">Crie a matéria, seus subtópicos em checklist e a frequência.</p>
+
+            <form id="revisionForm" class="space-y-4">
+              <input type="hidden" id="revId" />
+              <div>
+                <label class="block text-xs text-muted mb-1">Matéria / Tópico Principal *</label>
+                <input id="revSubject" type="text" required placeholder="Ex: Matemática, Direito Penal..." class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+
+              <!-- Subtópicos dinâmicos -->
+              <div>
+                <label class="block text-xs text-muted mb-1">Subtópicos / Submatérias (Checklist)</label>
+                <div class="flex gap-2 mb-2">
+                  <input id="revSubtopicInput" type="text" placeholder="Ex: Funções, Equações..." class="flex-1 px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftSubtopic();}" />
+                  <button type="button" onclick="addDraftSubtopic()" class="px-3 py-2 rounded-lg btn-primary text-xs font-medium transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                  </button>
+                </div>
+                <div id="revDraftSubtopics" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+              </div>
+
+              <!-- Modo de Agendamento -->
+              <div class="pt-2 border-t border-main">
+                <label class="block text-xs text-muted mb-2">Modo de Agendamento</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="revMode" value="fixed" checked onchange="toggleRevMode()" class="peer hidden" />
+                    <div class="px-3 py-2 rounded-lg border border-main surface-elevated text-center text-xs text-muted peer-checked:border-[#0066cc] peer-checked:bg-[#e6f0fa] dark:peer-checked:bg-[#1e3a8a]/40 peer-checked:text-[#0052a3] dark:peer-checked:text-[#93c5fd] font-medium transition">
+                      Dias Fixos
+                    </div>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="revMode" value="interval" onchange="toggleRevMode()" class="peer hidden" />
+                    <div class="px-3 py-2 rounded-lg border border-main surface-elevated text-center text-xs text-muted peer-checked:border-[#0066cc] peer-checked:bg-[#e6f0fa] dark:peer-checked:bg-[#1e3a8a]/40 peer-checked:text-[#0052a3] dark:peer-checked:text-[#93c5fd] font-medium transition">
+                      De X em X dias
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Dias Fixos -->
+              <div id="revFixedBox">
+                <label class="block text-xs text-muted mb-2">Repetir toda semana em:</label>
+                <div class="grid grid-cols-7 gap-1" id="revDaysSelector"></div>
+              </div>
+
+              <!-- Intervalo -->
+              <div id="revIntervalBox" class="hidden grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-muted mb-1">Data inicial</label>
+                  <input id="revStartDate" type="date" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-main" />
+                </div>
+                <div>
+                  <label class="block text-xs text-muted mb-1">A cada (dias)</label>
+                  <input id="revIntervalDays" type="number" min="1" value="3" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-main" />
+                </div>
+              </div>
+
+              <div class="flex gap-2 pt-2">
+                <button type="submit" class="flex-1 py-2.5 rounded-lg btn-primary text-xs font-semibold transition">
+                  Salvar Revisão
+                </button>
+                <button type="button" id="revCancelBtn" onclick="resetRevisionForm()" class="hidden px-4 py-2.5 rounded-lg surface-elevated border border-main text-xs text-muted hover:text-main">
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Lista de Revisões Cadastradas -->
+          <div class="xl:col-span-2 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-main">Revisões Ativas e Pausadas</h3>
+              <span id="revCountBadge" class="px-2.5 py-1 rounded-full surface-card border border-main text-[11px] text-muted">0 revisões</span>
+            </div>
+            <div id="revisionsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. HORAS DE ESTUDO ==================== -->
+      <section id="tab-horas" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="hoursSummaryCards"></div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Formulário -->
+          <div class="surface-card border border-main rounded-xl p-5 shadow-sm h-fit">
+            <h3 class="text-sm font-semibold text-main mb-1">Registrar Sessão de Estudo</h3>
+            <p class="text-xs text-muted mb-4">Adicione suas horas por matéria e data.</p>
+            <form id="studyForm" class="space-y-4">
+              <div>
+                <label class="block text-xs text-muted mb-1">Data *</label>
+                <input id="studyDate" type="date" required class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+              <div>
+                <label class="block text-xs text-muted mb-1">Matéria *</label>
+                <input id="studySubject" list="subjectsDatalist" required placeholder="Selecione ou digite nova matéria" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+                <datalist id="subjectsDatalist"></datalist>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-muted mb-1">Horas</label>
+                  <input id="studyHours" type="number" min="0" max="24" value="1" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+                </div>
+                <div>
+                  <label class="block text-xs text-muted mb-1">Minutos</label>
+                  <input id="studyMinutes" type="number" min="0" max="59" value="30" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-muted mb-1">Observação (opcional)</label>
+                <input id="studyNote" type="text" placeholder="Ex: Teoria + 20 questões" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-lg btn-primary text-xs font-semibold transition">
+                Registrar Horas
+              </button>
+            </form>
+          </div>
+
+          <!-- Gráficos -->
+          <div class="xl:col-span-2 space-y-6">
+            <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="text-sm font-semibold text-main">Horas na Semana Selecionada</h3>
+                  <p class="text-xs text-muted">Distribuição diária (Seg–Dom)</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="changeHoursWeek(-1)" class="p-1.5 rounded-lg surface-elevated border border-main text-muted hover:text-main"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                  <span id="hoursWeekLabel" class="text-xs font-medium text-main min-w-[140px] text-center"></span>
+                  <button onclick="changeHoursWeek(1)" class="p-1.5 rounded-lg surface-elevated border border-main text-muted hover:text-main"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div class="h-60 relative">
+                <canvas id="hoursWeekChart"></canvas>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-main mb-3">Distribuição por Matéria</h3>
+                <div class="h-52 relative">
+                  <canvas id="hoursSubjectChart"></canvas>
+                </div>
+              </div>
+              <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-main mb-3">Total por Matéria</h3>
+                <div id="subjectTotalsList" class="space-y-3 max-h-52 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Histórico de Sessões -->
+        <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+          <h3 class="text-sm font-semibold text-main mb-4">Histórico de Sessões</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-main text-muted">
+                  <th class="py-2.5 pr-4 font-medium">Data</th>
+                  <th class="py-2.5 pr-4 font-medium">Matéria</th>
+                  <th class="py-2.5 pr-4 font-medium">Duração</th>
+                  <th class="py-2.5 pr-4 font-medium">Observação</th>
+                  <th class="py-2.5 text-right font-medium">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="studyHistoryBody" class="divide-y divide-[var(--border-subtle)]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. SIMULADOS ==================== -->
+      <section id="tab-simulados" class="tab-panel hidden space-y-6">
+        <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-semibold text-main">Evolução de Desempenho nos Simulados</h3>
+              <p class="text-xs text-muted">Pontuação ponderada e aproveitamento percentual ao longo do tempo</p>
+            </div>
+          </div>
+          <div class="h-56 relative">
+            <canvas id="examsChart"></canvas>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Formulário de Simulado -->
+          <div class="surface-card border border-main rounded-xl p-5 shadow-sm h-fit">
+            <h3 id="examFormTitle" class="text-sm font-semibold text-main mb-1">Novo Simulado</h3>
+            <p class="text-xs text-muted mb-4">Adicione matérias com acertos, total de questões e peso.</p>
+
+            <form id="examForm" class="space-y-4">
+              <input type="hidden" id="examId" />
+              <div>
+                <label class="block text-xs text-muted mb-1">Nome / Título *</label>
+                <input id="examTitle" type="text" required placeholder="Ex: Simulado Nacional #03" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-muted mb-1">Data *</label>
+                  <input id="examDate" type="date" required class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-main" />
+                </div>
+                <div>
+                  <label class="block text-xs text-muted mb-1">Banca / Obs.</label>
+                  <input id="examBoard" type="text" placeholder="Ex: Cebraspe, FGV" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-main" />
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-main">
+                <div class="flex items-center justify-between mb-2">
+                  <label class="text-xs font-medium text-main">Matérias e Pesos</label>
+                  <button type="button" onclick="addExamSubjectRow()" class="text-xs text-[#0066cc] dark:text-[#60a5fa] hover:underline flex items-center gap-1 font-medium">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar matéria
+                  </button>
+                </div>
+                <div id="examSubjectsRows" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+              </div>
+
+              <div id="examLiveCalc" class="p-3 rounded-lg surface-elevated border border-main text-xs flex justify-between items-center">
+                <span class="text-muted">Pontuação ponderada:</span>
+                <span class="font-semibold text-[#0066cc] dark:text-[#60a5fa]">0.0 pts</span>
+              </div>
+
+              <div class="flex gap-2">
+                <button type="submit" class="flex-1 py-2.5 rounded-lg btn-primary text-xs font-semibold transition">
+                  Salvar Simulado
+                </button>
+                <button type="button" id="examCancelBtn" onclick="resetExamForm()" class="hidden px-4 py-2.5 rounded-lg surface-elevated border border-main text-xs text-muted hover:text-main">
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Lista de Simulados -->
+          <div class="xl:col-span-2 space-y-4">
+            <h3 class="text-sm font-semibold text-main">Simulados Registrados</h3>
+            <div id="examsList" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. ANOTAÇÕES ==================== -->
+      <section id="tab-anotacoes" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Formulário -->
+          <div class="surface-card border border-main rounded-xl p-5 shadow-sm h-fit">
+            <h3 id="noteFormTitle" class="text-sm font-semibold text-main mb-1">Nova Anotação / Bizu</h3>
+            <p class="text-xs text-muted mb-4">Guarde resumos, fórmulas e macetes importantes.</p>
+            <form id="noteForm" class="space-y-4">
+              <input type="hidden" id="noteId" />
+              <div>
+                <label class="block text-xs text-muted mb-1">Título *</label>
+                <input id="noteTitle" type="text" required placeholder="Ex: Regras de Crase" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+              <div>
+                <label class="block text-xs text-muted mb-1">Categoria / Matéria *</label>
+                <input id="noteCategory" type="text" required placeholder="Ex: Português" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+              <div>
+                <label class="block text-xs text-muted mb-1">Conteúdo *</label>
+                <textarea id="noteContent" rows="6" required placeholder="Escreva seu resumo ou anotação..." class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main resize-y"></textarea>
+              </div>
+              <label class="flex items-center gap-2 text-xs text-muted cursor-pointer">
+                <input id="notePinned" type="checkbox" class="accent-[#0066cc] rounded" /> Fixar no topo
+              </label>
+              <div class="flex gap-2">
+                <button type="submit" class="flex-1 py-2.5 rounded-lg btn-primary text-xs font-semibold transition">
+                  Salvar Anotação
+                </button>
+                <button type="button" id="noteCancelBtn" onclick="resetNoteForm()" class="hidden px-4 py-2.5 rounded-lg surface-elevated border border-main text-xs text-muted hover:text-main">
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Lista e Busca -->
+          <div class="xl:col-span-2 space-y-4">
+            <div class="flex flex-col sm:flex-row gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3 top-2.5"></i>
+                <input id="noteSearch" type="text" oninput="renderNotes()" placeholder="Buscar por título ou conteúdo..." class="w-full pl-9 pr-3 py-2 rounded-lg surface-card border border-main text-xs text-main" />
+              </div>
+              <select id="noteCategoryFilter" onchange="renderNotes()" class="px-3 py-2 rounded-lg surface-card border border-main text-xs text-main">
+                <option value="ALL">Todas as categorias</option>
+              </select>
+            </div>
+            <div id="notesList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 7. FINANÇAS ==================== -->
+      <section id="tab-financas" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="financeCards"></div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Formulário -->
+          <div class="surface-card border border-main rounded-xl p-5 shadow-sm h-fit">
+            <h3 class="text-sm font-semibold text-main mb-1">Nova Transação</h3>
+            <p class="text-xs text-muted mb-4">Controle suas receitas e despesas pessoais.</p>
+            <form id="financeForm" class="space-y-4">
+              <div>
+                <label class="block text-xs text-muted mb-1">Descrição *</label>
+                <input id="finDesc" type="text" required placeholder="Ex: Curso Online, Salário..." class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-muted mb-1">Valor (R$) *</label>
+                  <input id="finAmount" type="number" step="0.01" min="0.01" required placeholder="0,00" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+                </div>
+                <div>
+                  <label class="block text-xs text-muted mb-1">Tipo *</label>
+                  <select id="finType" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main">
+                    <option value="expense">Despesa</option>
+                    <option value="income">Receita</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-muted mb-1">Categoria</label>
+                  <select id="finCategory" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-main">
+                    <option value="Salário">Salário</option>
+                    <option value="Estudos/Livros">Estudos/Livros</option>
+                    <option value="Alimentação">Alimentação</option>
+                    <option value="Transporte">Transporte</option>
+                    <option value="Lazer">Lazer</option>
+                    <option value="Contas">Contas</option>
+                    <option value="Outros">Outros</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-muted mb-1">Data *</label>
+                  <input id="finDate" type="date" required class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-xs text-main" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-lg btn-primary text-xs font-semibold transition">
+                Adicionar Transação
+              </button>
+            </form>
+          </div>
+
+          <!-- Gráfico e Lista -->
+          <div class="xl:col-span-2 space-y-6">
+            <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 class="text-sm font-semibold text-main">Despesas por Categoria</h3>
+                <div class="flex gap-2">
+                  <input id="finMonthFilter" type="month" onchange="renderFinances()" class="px-2.5 py-1.5 rounded-lg surface-elevated border border-main text-xs text-main" />
+                  <select id="finTypeFilter" onchange="renderFinances()" class="px-2.5 py-1.5 rounded-lg surface-elevated border border-main text-xs text-main">
+                    <option value="ALL">Todos</option>
+                    <option value="income">Receitas</option>
+                    <option value="expense">Despesas</option>
+                  </select>
+                </div>
+              </div>
+              <div class="h-52 relative">
+                <canvas id="financeChart"></canvas>
+              </div>
+            </div>
+
+            <div class="surface-card border border-main rounded-xl p-5 shadow-sm">
+              <h3 class="text-sm font-semibold text-main mb-3">Transações</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-main text-muted">
+                      <th class="py-2 pr-3 font-medium">Data</th>
+                      <th class="py-2 pr-3 font-medium">Descrição</th>
+                      <th class="py-2 pr-3 font-medium">Categoria</th>
+                      <th class="py-2 pr-3 font-medium text-right">Valor</th>
+                      <th class="py-2 text-right font-medium">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financeTableBody" class="divide-y divide-[var(--border-subtle)]"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL GENÉRICO (Tarefa / Cronograma) -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-black/60 z-50 hidden items-center justify-center p-4">
+    <div class="surface-card border border-main rounded-xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modalTitle" class="text-sm font-semibold text-main">Título</h3>
+        <button onclick="closeModal()" class="text-muted hover:text-main"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Container de Toasts -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2"></div>
+
+  <script>
+    // =========================================================================
+    // TEMA CLARO / ESCURO (TEC CONCURSOS)
+    // =========================================================================
+    const THEME_KEY = 'kronoOS_theme_v1';
+
+    function isDark() {
+      return document.documentElement.classList.contains('dark');
+    }
+
+    function getChartColors() {
+      if (isDark()) {
+        return {
+          accent: '#3b82f6',
+          accentHover: '#2563eb',
+          accentSoft: 'rgba(59, 130, 246, 0.2)',
+          tick: '#94a3b8',
+          grid: '#232936',
+          border: '#141820',
+          palette: ['#3b82f6', '#2563eb', '#60a5fa', '#1d4ed8', '#64748b', '#0ea5e9', '#475569']
+        };
+      }
+      return {
+        accent: '#0066cc',
+        accentHover: '#0052a3',
+        accentSoft: 'rgba(0, 102, 204, 0.14)',
+        tick: '#64748b',
+        grid: '#e2e8f0',
+        border: '#ffffff',
+        palette: ['#0066cc', '#1a73e8', '#0052a3', '#3b82f6', '#64748b', '#0284c7', '#94a3b8']
+      };
+    }
+
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      const icon = document.getElementById('themeIcon');
+      const label = document.getElementById('themeLabel');
+      if (theme === 'dark') {
+        html.classList.add('dark');
+        if (icon) icon.setAttribute('data-lucide', 'sun');
+        if (label) label.textContent = 'Claro';
+      } else {
+        html.classList.remove('dark');
+        if (icon) icon.setAttribute('data-lucide', 'moon');
+        if (label) label.textContent = 'Escuro';
+      }
+      localStorage.setItem(THEME_KEY, theme);
+      lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      const next = isDark() ? 'light' : 'dark';
+      applyTheme(next);
+      const activeTab = document.querySelector('.nav-item.active')?.dataset.tab || 'dashboard';
+      renderTab(activeTab);
+    }
+
+    // =========================================================================
+    // UTILITÁRIOS GERAIS
+    // =========================================================================
+    const STORAGE_KEY = 'kronoOS_data_v1';
+    const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const WEEKDAYS_FULL = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+
+    const uid = () => 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+
+    function toISODate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseISODate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateBR(str) {
+      if (!str) return '-';
+      const [y, m, d] = str.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatCurrency(val) {
+      return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatHours(dec) {
+      const totalMin = Math.round((Number(dec) || 0) * 60);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      if (h === 0) return `${m}min`;
+      if (m === 0) return `${h}h`;
+      return `${h}h ${m}m`;
+    }
+
+    function getMonday(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function getDayIndexMon0(date) {
+      const day = date.getDay();
+      return day === 0 ? 6 : day - 1;
+    }
+
+    function addDays(date, n) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      d.setDate(d.getDate() + n);
+      return d;
+    }
+
+    function diffDays(aISO, bISO) {
+      const a = parseISODate(aISO);
+      const b = parseISODate(bISO);
+      return Math.round((b - a) / 86400000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function showToast(msg, type = 'info') {
+      const isErr = type === 'error';
+      const el = document.createElement('div');
+      el.className = `toast-enter px-4 py-2.5 rounded-lg border text-xs font-medium shadow-lg flex items-center gap-2 ${
+        isErr
+          ? 'border-red-500 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-200'
+          : 'surface-card border-[#0066cc]/40 text-main'
+      }`;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${isErr ? 'bg-red-500' : 'bg-[#0066cc] dark:bg-[#3b82f6]'}"></span>${escapeHtml(msg)}`;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2800);
+    }
+
+    // =========================================================================
+    // DADOS INICIAIS & PERSISTÊNCIA
+    // =========================================================================
+    function createSeedData() {
+      const today = new Date();
+      const tISO = toISODate(today);
+      const d = (offset) => toISODate(addDays(today, offset));
+      const sched1 = uid();
+      const sched2 = uid();
+
+      return {
+        activeScheduleId: sched1,
+        schedules: [
+          {
+            id: sched1,
+            name: 'Concurso Principal',
+            tasks: [
+              { id: uid(), dayIndex: 0, title: 'Teoria: Funções Afim e Quadrática', subject: 'Matemática', time: '08:00', note: 'Cap. 3 do PDF', done: true },
+              { id: uid(), dayIndex: 0, title: 'Resolver 20 questões FGV', subject: 'Português', time: '14:00', note: 'Concordância verbal', done: false },
+              { id: uid(), dayIndex: 1, title: 'Leitura seca Art. 5º CF', subject: 'Direito Constitucional', time: '09:00', note: '', done: false },
+              { id: uid(), dayIndex: 2, title: 'Bateria de exercícios', subject: 'Raciocínio Lógico', time: '10:00', note: 'Equivalências', done: false },
+              { id: uid(), dayIndex: 4, title: 'Revisão geral da semana', subject: 'Geral', time: '18:00', note: 'Erros dos simulados', done: false },
+              { id: uid(), dayIndex: getDayIndexMon0(today), title: 'Prática de Redação Dissertativa', subject: 'Redação', time: '16:00', note: 'Tema atualidades', done: false }
+            ]
+          },
+          {
+            id: sched2,
+            name: 'Reta Final (Intensivo)',
+            tasks: [
+              { id: uid(), dayIndex: 0, title: 'Simulado rápido (40 questões)', subject: 'Geral', time: '08:30', note: 'Cronometrar 2h', done: false },
+              { id: uid(), dayIndex: 3, title: 'Análise de jurisprudência', subject: 'Direito Administrativo', time: '19:00', note: '', done: false }
+            ]
+          }
+        ],
+        revisions: [
+          {
+            id: uid(),
+            subject: 'Matemática',
+            mode: 'fixed',
+            daysOfWeek: [0, 2, 4],
+            startDate: d(-7),
+            intervalDays: 3,
+            active: true,
+            subtopics: [
+              { id: uid(), text: 'Funções', done: true },
+              { id: uid(), text: 'Equações de 2º grau', done: false },
+              { id: uid(), text: 'Porcentagem e Juros', done: false }
+            ]
+          },
+          {
+            id: uid(),
+            subject: 'Português',
+            mode: 'interval',
+            daysOfWeek: [],
+            startDate: d(-2),
+            intervalDays: 2,
+            active: true,
+            subtopics: [
+              { id: uid(), text: 'Crase', done: false },
+              { id: uid(), text: 'Pontuação e Vírgula', done: false }
+            ]
+          }
+        ],
+        studyLogs: [
+          { id: uid(), date: d(-6), subject: 'Matemática', hours: 2.5, note: 'Teoria e exercícios' },
+          { id: uid(), date: d(-5), subject: 'Português', hours: 1.5, note: 'Interpretação' },
+          { id: uid(), date: d(-4), subject: 'Direito Constitucional', hours: 3.0, note: 'Direitos Fundamentais' },
+          { id: uid(), date: d(-3), subject: 'Matemática', hours: 2.0, note: 'Funções' },
+          { id: uid(), date: d(-2), subject: 'Raciocínio Lógico', hours: 1.75, note: 'Proposições' },
+          { id: uid(), date: d(-1), subject: 'Português', hours: 2.25, note: 'Bateria FGV' },
+          { id: uid(), date: tISO, subject: 'Direito Administrativo', hours: 1.5, note: 'Atos Administrativos' }
+        ],
+        exams: [
+          {
+            id: uid(),
+            title: 'Simulado Diagnóstico #01',
+            date: d(-21),
+            board: 'Cebraspe',
+            subjects: [
+              { name: 'Português', correct: 14, total: 20, weight: 2 },
+              { name: 'Matemática', correct: 10, total: 15, weight: 1.5 },
+              { name: 'Direito Const.', correct: 16, total: 20, weight: 2 }
+            ]
+          },
+          {
+            id: uid(),
+            title: 'Simulado Completo #02',
+            date: d(-7),
+            board: 'FGV',
+            subjects: [
+              { name: 'Português', correct: 16, total: 20, weight: 2 },
+              { name: 'Matemática', correct: 12, total: 15, weight: 1.5 },
+              { name: 'Direito Const.', correct: 18, total: 20, weight: 2 }
+            ]
+          }
+        ],
+        notes: [
+          {
+            id: uid(),
+            title: 'Bizu de Crase',
+            category: 'Português',
+            content: 'Antes de palavras masculinas, verbos e pronomes em geral NÃO ocorre crase.\nDica de ouro: troque a palavra feminina por uma masculina; se virar "ao", tem crase!',
+            pinned: true,
+            updatedAt: tISO
+          },
+          {
+            id: uid(),
+            title: 'Fórmula de Bhaskara e Vértice',
+            category: 'Matemática',
+            content: 'Δ = b² - 4ac\nXv = -b / (2a)\nYv = -Δ / (4a)',
+            pinned: false,
+            updatedAt: d(-3)
+          }
+        ],
+        transactions: [
+          { id: uid(), desc: 'Salário Mensal', amount: 3800, type: 'income', category: 'Salário', date: d(-10) },
+          { id: uid(), desc: 'Assinatura Plataforma Estudos', amount: 149.90, type: 'expense', category: 'Estudos/Livros', date: d(-8) },
+          { id: uid(), desc: 'Livros e Apostilas', amount: 185.00, type: 'expense', category: 'Estudos/Livros', date: d(-5) },
+          { id: uid(), desc: 'Supermercado', amount: 420.50, type: 'expense', category: 'Alimentação', date: d(-3) },
+          { id: uid(), desc: 'Transporte / Combustível', amount: 210.00, type: 'expense', category: 'Transporte', date: d(-2) },
+          { id: uid(), desc: 'Energia e Internet', amount: 265.00, type: 'expense', category: 'Contas', date: d(-1) }
+        ]
+      };
+    }
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { console.error(e); }
+      const seed = createSeedData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    let scheduleWeekStart = getMonday(new Date());
+    let hoursWeekStart = getMonday(new Date());
+    let draftSubtopics = [];
+    let charts = {};
+
+    // =========================================================================
+    // NAVEGAÇÃO ENTRE ABAS
+    // =========================================================================
+    const TAB_META = {
+      dashboard: ['Visão Geral', 'Resumo do seu desempenho de estudos e finanças.'],
+      cronograma: ['Cronograma Semanal', 'Gerencie múltiplos cronogramas e visualize suas revisões integradas.'],
+      revisoes: ['Revisões Programadas', 'Cadastre subtópicos em checklist com dias fixos ou intervalo de X em X dias.'],
+      horas: ['Horas de Estudo', 'Registre suas sessões, acompanhe metas semanais e totais por matéria.'],
+      simulados: ['Simulados', 'Calcule pontuação ponderada e acompanhe sua evolução.'],
+      anotacoes: ['Anotações & Bizus', 'Organize seus resumos, fórmulas e dicas importantes.'],
+      financas: ['Finanças Pessoais', 'Controle entradas, saídas e gastos por categoria.']
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      const [title, sub] = TAB_META[tabId] || ['', ''];
+      document.getElementById('pageTitle').textContent = title;
+      document.getElementById('pageSubtitle').textContent = sub;
+
+      toggleSidebar(false);
+      renderTab(tabId);
+      lucide.createIcons();
+    }
+
+    function renderTab(tabId) {
+      if (tabId === 'dashboard') renderDashboard();
+      if (tabId === 'cronograma') renderSchedule();
+      if (tabId === 'revisoes') renderRevisions();
+      if (tabId === 'horas') renderHours();
+      if (tabId === 'simulados') renderExams();
+      if (tabId === 'anotacoes') renderNotes();
+      if (tabId === 'financas') renderFinances();
+    }
+
+    function toggleSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const ov = document.getElementById('sidebarOverlay');
+      if (open) { sb.classList.remove('-translate-x-full'); ov.classList.remove('hidden'); }
+      else { sb.classList.add('-translate-x-full'); ov.classList.add('hidden'); }
+    }
+
+    // =========================================================================
+    // HELPERS DE REVISÕES POR DATA
+    // =========================================================================
+    function getRevisionsForDate(dateISO) {
+      const dObj = parseISODate(dateISO);
+      const monIdx = getDayIndexMon0(dObj);
+      return state.revisions.filter(rev => {
+        if (!rev.active) return false;
+        if (rev.mode === 'fixed') {
+          return Array.isArray(rev.daysOfWeek) && rev.daysOfWeek.includes(monIdx);
+        } else {
+          if (!rev.startDate || !rev.intervalDays) return false;
+          const diff = diffDays(rev.startDate, dateISO);
+          return diff >= 0 && diff % Number(rev.intervalDays) === 0;
+        }
+      });
+    }
+
+    function getCurrentSchedule() {
+      let s = state.schedules.find(x => x.id === state.activeScheduleId);
+      if (!s && state.schedules.length) {
+        s = state.schedules[0];
+        state.activeScheduleId = s.id;
+      }
+      return s;
+    }
+
+    function destroyChart(key) {
+      if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+    }
+
+    // =========================================================================
+    // 1. DASHBOARD
+    // =========================================================================
+    function renderDashboard() {
+      const today = new Date();
+      const todayISO = toISODate(today);
+      const weekStart = getMonday(today);
+      const weekStartISO = toISODate(weekStart);
+      const weekEndISO = toISODate(addDays(weekStart, 6));
+
+      const totalHours = state.studyLogs.reduce((acc, l) => acc + Number(l.hours || 0), 0);
+      const weekHours = state.studyLogs
+        .filter(l => l.date >= weekStartISO && l.date <= weekEndISO)
+        .reduce((acc, l) => acc + Number(l.hours || 0), 0);
+
+      const sched = getCurrentSchedule();
+      const todayDayIdx = getDayIndexMon0(today);
+      const todayTasks = sched ? sched.tasks.filter(t => t.dayIndex === todayDayIdx) : [];
+      const doneToday = todayTasks.filter(t => t.done).length;
+      const todayRevs = getRevisionsForDate(todayISO);
+
+      const avgScore = state.exams.length
+        ? (state.exams.reduce((sum, e) => sum + calcExamMetrics(e).pct, 0) / state.exams.length).toFixed(1)
+        : '0.0';
+
+      const balance = state.transactions.reduce((acc, t) => acc + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
+
+      const cards = [
+        { label: 'Total Geral Estudado', value: formatHours(totalHours), icon: 'clock', sub: `${state.studyLogs.length} sessões registradas` },
+        { label: 'Horas na Semana Atual', value: formatHours(weekHours), icon: 'trending-up', sub: `${formatDateBR(weekStartISO)} a ${formatDateBR(weekEndISO)}` },
+        { label: 'Tarefas Concluídas Hoje', value: `${doneToday} / ${todayTasks.length}`, icon: 'check-circle-2', sub: sched ? sched.name : 'Sem cronograma' },
+        { label: 'Revisões de Hoje', value: `${todayRevs.length}`, icon: 'repeat', sub: 'Com checklist integrado' },
+        { label: 'Média nos Simulados', value: `${avgScore}%`, icon: 'file-check-2', sub: `${state.exams.length} simulados feitos` },
+        { label: 'Saldo Financeiro Atual', value: formatCurrency(balance), icon: 'wallet', sub: balance >= 0 ? 'Saldo positivo' : 'Atenção ao saldo' }
+      ];
+
+      document.getElementById('dashboardCards').innerHTML = cards.map(c => `
+        <div class="surface-card border border-main hover:border-[#0066cc] rounded-xl p-4 shadow-sm transition flex items-start justify-between">
+          <div>
+            <p class="text-xs text-muted mb-1">${c.label}</p>
+            <p class="text-xl font-bold text-main tracking-tight">${c.value}</p>
+            <p class="text-[11px] text-muted opacity-80 mt-1">${escapeHtml(c.sub)}</p>
+          </div>
+          <div class="w-9 h-9 rounded-lg bg-[#e6f0fa] dark:bg-[#1e3a8a]/30 border border-[#bfdbfe] dark:border-[#3b82f6]/30 flex items-center justify-center text-[#0066cc] dark:text-[#60a5fa]">
+            <i data-lucide="${c.icon}" class="w-4 h-4"></i>
+          </div>
+        </div>
+      `).join('');
+
+      const listEl = document.getElementById('dashTodayList');
+      let itemsHtml = '';
+      todayRevs.forEach(r => {
+        const doneCount = r.subtopics.filter(s => s.done).length;
+        itemsHtml += `
+          <div class="p-2.5 rounded-lg bg-[#e6f0fa]/70 dark:bg-[#1e3a8a]/25 border border-[#bfdbfe] dark:border-[#3b82f6]/30 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-main flex items-center gap-1.5"><i data-lucide="repeat" class="w-3 h-3 text-[#0066cc] dark:text-[#60a5fa]"></i> ${escapeHtml(r.subject)}</span>
+              <span class="text-[10px] text-muted">${doneCount}/${r.subtopics.length}</span>
+            </div>
+          </div>`;
+      });
+      todayTasks.forEach(t => {
+        itemsHtml += `
+          <div class="p-2.5 rounded-lg surface-elevated border border-main text-xs flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full ${t.done ? 'bg-emerald-500' : 'bg-[#0066cc] dark:bg-[#3b82f6]'}"></span>
+            <span class="flex-1 truncate ${t.done ? 'line-through text-muted' : 'text-main'}">${escapeHtml(t.title)}</span>
+            ${t.time ? `<span class="text-[10px] text-muted">${escapeHtml(t.time)}</span>` : ''}
+          </div>`;
+      });
+      listEl.innerHTML = itemsHtml || `<p class="text-xs text-muted py-4 text-center">Nenhuma tarefa ou revisão para hoje.</p>`;
+
+      const cc = getChartColors();
+      const labels = [], data = [];
+      for (let i = 6; i >= 0; i--) {
+        const dt = addDays(today, -i);
+        const iso = toISODate(dt);
+        labels.push(`${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`);
+        const sum = state.studyLogs.filter(l => l.date === iso).reduce((a, b) => a + Number(b.hours || 0), 0);
+        data.push(Number(sum.toFixed(2)));
+      }
+      destroyChart('dashHours');
+      charts.dashHours = new Chart(document.getElementById('dashHoursChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Horas',
+            data,
+            backgroundColor: cc.accent,
+            hoverBackgroundColor: cc.accentHover,
+            borderRadius: 6,
+            maxBarThickness: 38
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${formatHours(ctx.parsed.y)}` } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: cc.tick, font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: cc.grid }, ticks: { color: cc.tick, font: { size: 11 }, callback: v => v + 'h' } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 2. CRONOGRAMA SEMANAL
+    // =========================================================================
+    function renderSchedule() {
+      const tabsEl = document.getElementById('scheduleTabs');
+      const current = getCurrentSchedule();
+      tabsEl.innerHTML = state.schedules.map(s => `
+        <button onclick="selectSchedule('${s.id}')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+          s.id === current?.id
+            ? 'btn-primary border-transparent shadow-sm'
+            : 'surface-elevated border-main text-muted hover:text-main'
+        }">
+          ${escapeHtml(s.name)}
+        </button>
+      `).join('');
+
+      const weekEnd = addDays(scheduleWeekStart, 6);
+      document.getElementById('scheduleWeekLabel').textContent = `${formatDateBR(toISODate(scheduleWeekStart))} — ${formatDateBR(toISODate(weekEnd))}`;
+
+      const todayISO = toISODate(new Date());
+      const grid = document.getElementById('weeklyGrid');
+
+      grid.innerHTML = WEEKDAYS.map((wd, idx) => {
+        const dayDate = addDays(scheduleWeekStart, idx);
+        const dayISO = toISODate(dayDate);
+        const isToday = dayISO === todayISO;
+        const tasks = current ? current.tasks.filter(t => t.dayIndex === idx) : [];
+        const revs = getRevisionsForDate(dayISO);
+
+        const revsHtml = revs.map(r => `
+          <div class="p-2.5 rounded-lg bg-[#e6f0fa]/80 dark:bg-[#1e3a8a]/25 border border-[#bfdbfe] dark:border-[#3b82f6]/35 space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-semibold text-main flex items-center gap-1">
+                <i data-lucide="repeat" class="w-3 h-3 text-[#0066cc] dark:text-[#60a5fa] shrink-0"></i> ${escapeHtml(r.subject)}
+              </span>
+              <span class="text-[9px] px-1.5 py-0.5 rounded bg-[#0066cc]/15 dark:bg-[#3b82f6]/25 text-[#0052a3] dark:text-[#93c5fd] font-medium">Revisão</span>
+            </div>
+            <div class="space-y-1">
+              ${r.subtopics.map(st => `
+                <label class="flex items-start gap-1.5 text-[11px] cursor-pointer text-main">
+                  <input type="checkbox" ${st.done ? 'checked' : ''} onchange="toggleSubtopic('${r.id}', '${st.id}')" class="mt-0.5 accent-[#0066cc] rounded" />
+                  <span class="${st.done ? 'line-through text-muted' : ''}">${escapeHtml(st.text)}</span>
+                </label>
+              `).join('') || `<span class="text-[10px] text-muted">Sem subtópicos</span>`}
+            </div>
+          </div>
+        `).join('');
+
+        const tasksHtml = tasks.map(t => `
+          <div class="p-2.5 rounded-lg surface-elevated border border-main hover:border-[#0066cc]/50 transition group">
+            <div class="flex items-start gap-2">
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTaskDone('${t.id}')" class="mt-0.5 accent-[#0066cc] cursor-pointer" />
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium leading-snug ${t.done ? 'line-through text-muted' : 'text-main'}">${escapeHtml(t.title)}</p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  ${t.subject ? `<span class="text-[10px] px-1.5 py-0.5 rounded surface-card border border-main text-muted">${escapeHtml(t.subject)}</span>` : ''}
+                  ${t.time ? `<span class="text-[10px] text-[#0066cc] dark:text-[#60a5fa] font-medium">${escapeHtml(t.time)}</span>` : ''}
+                </div>
+                ${t.note ? `<p class="text-[10px] text-muted mt-1">${escapeHtml(t.note)}</p>` : ''}
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition">
+              <button onclick="openTaskModal(${idx}, '${t.id}')" class="text-[10px] text-muted hover:text-main">Editar</button>
+              <button onclick="deleteTask('${t.id}')" class="text-[10px] text-muted hover:text-red-500">Excluir</button>
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <div class="surface-card border ${isToday ? 'border-[#0066cc] dark:border-[#3b82f6] ring-1 ring-[#0066cc]/20' : 'border-main'} rounded-xl shadow-sm flex flex-col min-h-[260px]">
+            <div class="p-3 border-b border-main flex items-center justify-between ${isToday ? 'bg-[#e6f0fa]/60 dark:bg-[#1e3a8a]/20 rounded-t-xl' : ''}">
+              <div>
+                <p class="text-xs font-semibold ${isToday ? 'text-[#0052a3] dark:text-[#93c5fd]' : 'text-main'}">${wd}</p>
+                <p class="text-[10px] text-muted">${String(dayDate.getDate()).padStart(2, '0')}/${String(dayDate.getMonth() + 1).padStart(2, '0')}</p>
+              </div>
+              <button onclick="openTaskModal(${idx})" class="w-6 h-6 rounded-md surface-elevated border border-main hover:bg-[#0066cc] hover:border-[#0066cc] text-muted hover:text-white flex items-center justify-center transition" title="Adicionar tarefa">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="p-2.5 space-y-2 flex-1">
+              ${revsHtml}
+              ${tasksHtml}
+              ${!revsHtml && !tasksHtml ? `<p class="text-[11px] text-muted opacity-60 text-center py-6">Livre</p>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function selectSchedule(id) { state.activeScheduleId = id; saveState(); renderSchedule(); }
+    function changeScheduleWeek(delta) { scheduleWeekStart = addDays(scheduleWeekStart, delta * 7); renderSchedule(); }
+    function resetScheduleWeek() { scheduleWeekStart = getMonday(new Date()); renderSchedule(); }
+
+    function openScheduleModal() {
+      openModal('Novo Cronograma', `
+        <form onsubmit="createSchedule(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs text-muted mb-1">Nome do Cronograma *</label>
+            <input id="newSchedName" type="text" required placeholder="Ex: Concurso PF, ENEM..." class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-lg btn-primary text-xs font-semibold">Criar Cronograma</button>
+        </form>
+      `);
+    }
+
+    function createSchedule(e) {
+      e.preventDefault();
+      const name = document.getElementById('newSchedName').value.trim();
+      if (!name) return;
+      const newS = { id: uid(), name, tasks: [] };
+      state.schedules.push(newS);
+      state.activeScheduleId = newS.id;
+      saveState(); closeModal(); renderSchedule(); showToast('Cronograma criado!', 'success');
+    }
+
+    function renameCurrentSchedule() {
+      const s = getCurrentSchedule();
+      if (!s) return;
+      openModal('Renomear Cronograma', `
+        <form onsubmit="saveRenameSchedule(event)" class="space-y-4">
+          <input id="renameSchedInput" type="text" required value="${escapeHtml(s.name)}" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+          <button type="submit" class="w-full py-2.5 rounded-lg btn-primary text-xs font-semibold">Salvar Nome</button>
+        </form>
+      `);
+    }
+
+    function saveRenameSchedule(e) {
+      e.preventDefault();
+      const s = getCurrentSchedule();
+      const val = document.getElementById('renameSchedInput').value.trim();
+      if (s && val) { s.name = val; saveState(); closeModal(); renderSchedule(); showToast('Cronograma renomeado.'); }
+    }
+
+    function deleteCurrentSchedule() {
+      if (state.schedules.length <= 1) { showToast('Mantenha pelo menos um cronograma.', 'error'); return; }
+      const s = getCurrentSchedule();
+      state.schedules = state.schedules.filter(x => x.id !== s.id);
+      state.activeScheduleId = state.schedules[0].id;
+      saveState(); renderSchedule(); showToast('Cronograma excluído.');
+    }
+
+    function openTaskModal(dayIndex, taskId = null) {
+      const s = getCurrentSchedule();
+      const task = taskId ? s.tasks.find(t => t.id === taskId) : null;
+      openModal(task ? 'Editar Tarefa' : `Nova Tarefa — ${WEEKDAYS_FULL[dayIndex]}`, `
+        <form onsubmit="saveTask(event, ${dayIndex}, '${taskId || ''}')" class="space-y-3">
+          <div>
+            <label class="block text-xs text-muted mb-1">Título *</label>
+            <input id="taskTitle" type="text" required value="${escapeHtml(task?.title || '')}" placeholder="Ex: Estudar crase" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-muted mb-1">Matéria</label>
+              <input id="taskSubject" type="text" value="${escapeHtml(task?.subject || '')}" placeholder="Ex: Português" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+            </div>
+            <div>
+              <label class="block text-xs text-muted mb-1">Horário (opc.)</label>
+              <input id="taskTime" type="time" value="${escapeHtml(task?.time || '')}" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-muted mb-1">Observação</label>
+            <input id="taskNote" type="text" value="${escapeHtml(task?.note || '')}" placeholder="Ex: Páginas 10 a 25" class="w-full px-3 py-2 rounded-lg surface-elevated border border-main text-sm text-main" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-lg btn-primary text-xs font-semibold">Salvar Tarefa</button>
+        </form>
+      `);
+    }
+
+    function saveTask(e, dayIndex, taskId) {
+      e.preventDefault();
+      const s = getCurrentSchedule();
+      const payload = {
+        title: document.getElementById('taskTitle').value.trim(),
+        subject: document.getElementById('taskSubject').value.trim(),
+        time: document.getElementById('taskTime').value,
+        note: document.getElementById('taskNote').value.trim()
+      };
+      if (taskId) {
+        const t = s.tasks.find(x => x.id === taskId);
+        if (t) Object.assign(t, payload);
+      } else {
+        s.tasks.push({ id: uid(), dayIndex, done: false, ...payload });
+      }
+      saveState(); closeModal(); renderSchedule(); showToast('Tarefa salva!', 'success');
+    }
+
+    function toggleTaskDone(taskId) {
+      const s = getCurrentSchedule();
+      const t = s.tasks.find(x => x.id === taskId);
+      if (t) { t.done = !t.done; saveState(); renderSchedule(); }
+    }
+
+    function deleteTask(taskId) {
+      const s = getCurrentSchedule();
+      s.tasks = s.tasks.filter(x => x.id !== taskId);
+      saveState(); renderSchedule(); showToast('Tarefa removida.');
+    }
+
+    // =========================================================================
+    // 3. REVISÕES
+    // =========================================================================
+    function initRevDaysSelector() {
+      document.getElementById('revDaysSelector').innerHTML = WEEKDAYS.map((wd, i) => `
+        <label class="cursor-pointer">
+          <input type="checkbox" name="revDay" value="${i}" class="peer hidden" />
+          <div class="py-2 rounded-lg border border-main surface-elevated text-center text-[11px] text-muted peer-checked:border-[#0066cc] peer-checked:bg-[#0066cc] peer-checked:text-white font-medium transition">
+            ${wd}
+          </div>
+        </label>
+      `).join('');
+    }
+
+    function toggleRevMode() {
+      const mode = document.querySelector('input[name="revMode"]:checked').value;
+      document.getElementById('revFixedBox').classList.toggle('hidden', mode !== 'fixed');
+      document.getElementById('revIntervalBox').classList.toggle('hidden', mode !== 'interval');
+    }
+
+    function addDraftSubtopic() {
+      const inp = document.getElementById('revSubtopicInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      draftSubtopics.push({ id: uid(), text: val, done: false });
+      inp.value = '';
+      renderDraftSubtopics();
+    }
+
+    function removeDraftSubtopic(id) {
+      draftSubtopics = draftSubtopics.filter(s => s.id !== id);
+      renderDraftSubtopics();
+    }
+
+    function renderDraftSubtopics() {
+      document.getElementById('revDraftSubtopics').innerHTML = draftSubtopics.map(s => `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg surface-elevated border border-main text-xs">
+          <span class="text-main">${escapeHtml(s.text)}</span>
+          <button type="button" onclick="removeDraftSubtopic('${s.id}')" class="text-muted hover:text-red-500"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    document.getElementById('revisionForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('revId').value;
+      const subject = document.getElementById('revSubject').value.trim();
+      const mode = document.querySelector('input[name="revMode"]:checked').value;
+      const daysOfWeek = [...document.querySelectorAll('input[name="revDay"]:checked')].map(el => Number(el.value));
+      const startDate = document.getElementById('revStartDate').value || toISODate(new Date());
+      const intervalDays = Math.max(1, Number(document.getElementById('revIntervalDays').value) || 1);
+
+      if (mode === 'fixed' && daysOfWeek.length === 0) {
+        showToast('Selecione ao menos um dia fixo da semana.', 'error');
+        return;
+      }
+
+      const payload = {
+        subject, mode, daysOfWeek, startDate, intervalDays,
+        subtopics: draftSubtopics.length ? [...draftSubtopics] : [{ id: uid(), text: 'Revisão geral', done: false }]
+      };
+
+      if (id) {
+        const rev = state.revisions.find(r => r.id === id);
+        if (rev) Object.assign(rev, payload);
+        showToast('Revisão atualizada!', 'success');
+      } else {
+        state.revisions.push({ id: uid(), active: true, ...payload });
+        showToast('Revisão criada e integrada ao cronograma!', 'success');
+      }
+      saveState(); resetRevisionForm(); renderRevisions();
+    });
+
+    function resetRevisionForm() {
+      document.getElementById('revisionForm').reset();
+      document.getElementById('revId').value = '';
+      document.getElementById('revFormTitle').textContent = 'Nova Revisão Programada';
+      document.getElementById('revCancelBtn').classList.add('hidden');
+      document.getElementById('revStartDate').value = toISODate(new Date());
+      draftSubtopics = [];
+      renderDraftSubtopics();
+      toggleRevMode();
+    }
+
+    function editRevision(id) {
+      const r = state.revisions.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('revId').value = r.id;
+      document.getElementById('revSubject').value = r.subject;
+      document.querySelector(`input[name="revMode"][value="${r.mode}"]`).checked = true;
+      toggleRevMode();
+      document.querySelectorAll('input[name="revDay"]').forEach(cb => cb.checked = r.daysOfWeek.includes(Number(cb.value)));
+      document.getElementById('revStartDate').value = r.startDate || toISODate(new Date());
+      document.getElementById('revIntervalDays').value = r.intervalDays || 3;
+      draftSubtopics = JSON.parse(JSON.stringify(r.subtopics));
+      renderDraftSubtopics();
+      document.getElementById('revFormTitle').textContent = 'Editar Revisão';
+      document.getElementById('revCancelBtn').classList.remove('hidden');
+    }
+
+    function toggleRevisionActive(id) {
+      const r = state.revisions.find(x => x.id === id);
+      if (r) { r.active = !r.active; saveState(); renderRevisions(); showToast(r.active ? 'Revisão ativada' : 'Revisão pausada'); }
+    }
+
+    function deleteRevision(id) {
+      state.revisions = state.revisions.filter(x => x.id !== id);
+      saveState(); renderRevisions(); showToast('Revisão excluída.');
+    }
+
+    function toggleSubtopic(revId, subId) {
+      const r = state.revisions.find(x => x.id === revId);
+      if (!r) return;
+      const st = r.subtopics.find(x => x.id === subId);
+      if (st) { st.done = !st.done; saveState(); }
+      renderRevisions();
+      if (!document.getElementById('tab-cronograma').classList.contains('hidden')) renderSchedule();
+    }
+
+    function renderRevisions() {
+      document.getElementById('revCountBadge').textContent = `${state.revisions.length} revisões`;
+      const container = document.getElementById('revisionsList');
+      if (!state.revisions.length) {
+        container.innerHTML = `<div class="md:col-span-2 surface-card border border-main rounded-xl p-8 text-center text-xs text-muted">Nenhuma revisão cadastrada ainda.</div>`;
+        return;
+      }
+      container.innerHTML = state.revisions.map(r => {
+        const done = r.subtopics.filter(s => s.done).length;
+        const pct = r.subtopics.length ? Math.round((done / r.subtopics.length) * 100) : 0;
+        const ruleText = r.mode === 'fixed'
+          ? `Toda semana: ${r.daysOfWeek.map(d => WEEKDAYS[d]).join(', ')}`
+          : `A cada ${r.intervalDays} dia(s) desde ${formatDateBR(r.startDate)}`;
+        return `
+          <div class="surface-card border border-main rounded-xl p-4 shadow-sm flex flex-col gap-3 ${!r.active ? 'opacity-60' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-semibold text-main">${escapeHtml(r.subject)}</h4>
+                <p class="text-[11px] text-muted mt-0.5 flex items-center gap-1"><i data-lucide="calendar-clock" class="w-3 h-3 text-[#0066cc] dark:text-[#60a5fa]"></i> ${ruleText}</p>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                r.active
+                  ? 'bg-[#e6f0fa] dark:bg-[#1e3a8a]/30 border-[#bfdbfe] dark:border-[#3b82f6]/40 text-[#0052a3] dark:text-[#93c5fd]'
+                  : 'surface-elevated border-main text-muted'
+              }">
+                ${r.active ? 'Ativa' : 'Pausada'}
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[#e2e8f0] dark:bg-[#232936] overflow-hidden">
+              <div class="h-full bg-[#0066cc] dark:bg-[#3b82f6] transition-all" style="width:${pct}%"></div>
+            </div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+              ${r.subtopics.map(st => `
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" ${st.done ? 'checked' : ''} onchange="toggleSubtopic('${r.id}', '${st.id}')" class="accent-[#0066cc] rounded" />
+                  <span class="${st.done ? 'line-through text-muted' : 'text-main'}">${escapeHtml(st.text)}</span>
+                </label>
+              `).join('')}
+            </div>
+            <div class="pt-2 border-t border-main flex items-center justify-between text-[11px]">
+              <span class="text-muted">${done}/${r.subtopics.length} concluídos (${pct}%)</span>
+              <div class="flex gap-2">
+                <button onclick="toggleRevisionActive('${r.id}')" class="text-muted hover:text-main">${r.active ? 'Pausar' : 'Ativar'}</button>
+                <button onclick="editRevision('${r.id}')" class="text-muted hover:text-main">Editar</button>
+                <button onclick="deleteRevision('${r.id}')" class="text-muted hover:text-red-500">Excluir</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 4. HORAS DE ESTUDO
+    // =========================================================================
+    document.getElementById('studyForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const date = document.getElementById('studyDate').value;
+      const subject = document.getElementById('studySubject').value.trim();
+      const h = Number(document.getElementById('studyHours').value) || 0;
+      const m = Number(document.getElementById('studyMinutes').value) || 0;
+      const hours = Number((h + m / 60).toFixed(4));
+      const note = document.getElementById('studyNote').value.trim();
+      if (hours <= 0) { showToast('Informe uma duração maior que zero.', 'error'); return; }
+      state.studyLogs.push({ id: uid(), date, subject, hours, note });
+      saveState();
+      document.getElementById('studyNote').value = '';
+      renderHours();
+      showToast(`${formatHours(hours)} registrados em ${subject}!`, 'success');
+    });
+
+    function deleteStudyLog(id) {
+      state.studyLogs = state.studyLogs.filter(l => l.id !== id);
+      saveState(); renderHours(); showToast('Registro removido.');
+    }
+
+    function changeHoursWeek(delta) { hoursWeekStart = addDays(hoursWeekStart, delta * 7); renderHours(); }
+
+    function renderHours() {
+      const todayISO = toISODate(new Date());
+      const weekStartISO = toISODate(hoursWeekStart);
+      const weekEndISO = toISODate(addDays(hoursWeekStart, 6));
+      document.getElementById('hoursWeekLabel').textContent = `${formatDateBR(weekStartISO)} — ${formatDateBR(weekEndISO)}`;
+
+      const totalAll = state.studyLogs.reduce((a, l) => a + Number(l.hours || 0), 0);
+      const totalWeek = state.studyLogs.filter(l => l.date >= weekStartISO && l.date <= weekEndISO).reduce((a, l) => a + Number(l.hours || 0), 0);
+      const totalToday = state.studyLogs.filter(l => l.date === todayISO).reduce((a, l) => a + Number(l.hours || 0), 0);
+
+      const bySubj = {};
+      state.studyLogs.forEach(l => { bySubj[l.subject] = (bySubj[l.subject] || 0) + Number(l.hours || 0); });
+      const subjArr = Object.entries(bySubj).sort((a, b) => b[1] - a[1]);
+
+      document.getElementById('subjectsDatalist').innerHTML = subjArr.map(([s]) => `<option value="${escapeHtml(s)}">`).join('');
+
+      document.getElementById('hoursSummaryCards').innerHTML = [
+        ['Total Geral', formatHours(totalAll), 'Todas as matérias'],
+        ['Total da Semana', formatHours(totalWeek), `${formatDateBR(weekStartISO)} a ${formatDateBR(weekEndISO)}`],
+        ['Total de Hoje', formatHours(totalToday), formatDateBR(todayISO)],
+        ['Matérias Estudadas', `${subjArr.length}`, subjArr[0] ? `Top: ${subjArr[0][0]}` : '-']
+      ].map(([lbl, val, sub]) => `
+        <div class="surface-card border border-main rounded-xl p-4 shadow-sm">
+          <p class="text-xs text-muted">${lbl}</p>
+          <p class="text-xl font-bold text-main mt-1">${val}</p>
+          <p class="text-[11px] text-muted opacity-80 mt-0.5 truncate">${escapeHtml(sub)}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('subjectTotalsList').innerHTML = subjArr.map(([s, hrs]) => {
+        const pct = totalAll > 0 ? Math.round((hrs / totalAll) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-main font-medium truncate pr-2">${escapeHtml(s)}</span>
+              <span class="text-muted shrink-0">${formatHours(hrs)} (${pct}%)</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[#e2e8f0] dark:bg-[#232936] overflow-hidden">
+              <div class="h-full bg-[#0066cc] dark:bg-[#3b82f6]" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('') || `<p class="text-xs text-muted">Sem registros.</p>`;
+
+      const sorted = [...state.studyLogs].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('studyHistoryBody').innerHTML = sorted.map(l => `
+        <tr class="hover:bg-[#f8fafc] dark:hover:bg-[#1c222d]/60">
+          <td class="py-2.5 pr-4 text-muted">${formatDateBR(l.date)}</td>
+          <td class="py-2.5 pr-4 font-medium text-main">${escapeHtml(l.subject)}</td>
+          <td class="py-2.5 pr-4 text-[#0066cc] dark:text-[#60a5fa] font-semibold">${formatHours(l.hours)}</td>
+          <td class="py-2.5 pr-4 text-muted">${escapeHtml(l.note || '-')}</td>
+          <td class="py-2.5 text-right"><button onclick="deleteStudyLog('${l.id}')" class="text-muted hover:text-red-500">Excluir</button></td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="py-4 text-center text-muted">Nenhuma sessão registrada.</td></tr>`;
+
+      const cc = getChartColors();
+      const weekData = WEEKDAYS.map((_, idx) => {
+        const iso = toISODate(addDays(hoursWeekStart, idx));
+        return Number(state.studyLogs.filter(l => l.date === iso).reduce((a, b) => a + Number(b.hours || 0), 0).toFixed(2));
+      });
+      destroyChart('hoursWeek');
+      charts.hoursWeek = new Chart(document.getElementById('hoursWeekChart'), {
+        type: 'bar',
+        data: { labels: WEEKDAYS, datasets: [{ data: weekData, backgroundColor: cc.accent, hoverBackgroundColor: cc.accentHover, borderRadius: 6, maxBarThickness: 42 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${formatHours(c.parsed.y)}` } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: cc.tick } },
+            y: { beginAtZero: true, grid: { color: cc.grid }, ticks: { color: cc.tick, callback: v => v + 'h' } }
+          }
+        }
+      });
+
+      destroyChart('hoursSubj');
+      charts.hoursSubj = new Chart(document.getElementById('hoursSubjectChart'), {
+        type: 'doughnut',
+        data: {
+          labels: subjArr.map(([s]) => s),
+          datasets: [{ data: subjArr.map(([, h]) => Number(h.toFixed(2))), backgroundColor: cc.palette, borderColor: cc.border, borderWidth: 2 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: cc.tick, boxWidth: 10, font: { size: 11 } } }, tooltip: { callbacks: { label: c => ` ${c.label}: ${formatHours(c.parsed)}` } } }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. SIMULADOS
+    // =========================================================================
+    function calcExamMetrics(exam) {
+      let weightedScore = 0, weightedMax = 0, rawCorrect = 0, rawTotal = 0;
+      (exam.subjects || []).forEach(s => {
+        const c = Number(s.correct) || 0;
+        const t = Number(s.total) || 0;
+        const w = Number(s.weight) || 1;
+        weightedScore += c * w;
+        weightedMax += t * w;
+        rawCorrect += c;
+        rawTotal += t;
+      });
+      const pct = weightedMax > 0 ? (weightedScore / weightedMax) * 100 : (rawTotal > 0 ? (rawCorrect / rawTotal) * 100 : 0);
+      return { weightedScore, weightedMax, rawCorrect, rawTotal, pct };
+    }
+
+    function addExamSubjectRow(data = { name: '', correct: '', total: '', weight: 1 }) {
+      const container = document.getElementById('examSubjectsRows');
+      const row = document.createElement('div');
+      row.className = 'exam-subj-row grid grid-cols-12 gap-1.5 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Matéria" value="${escapeHtml(data.name)}" class="ex-name col-span-5 px-2 py-1.5 rounded surface-elevated border border-main text-xs text-main" />
+        <input type="number" min="0" placeholder="Acertos" value="${data.correct}" oninput="updateExamLiveCalc()" class="ex-correct col-span-2 px-2 py-1.5 rounded surface-elevated border border-main text-xs text-main" />
+        <input type="number" min="0" placeholder="Total" value="${data.total}" oninput="updateExamLiveCalc()" class="ex-total col-span-2 px-2 py-1.5 rounded surface-elevated border border-main text-xs text-main" />
+        <input type="number" step="0.1" min="0.1" placeholder="Peso" value="${data.weight}" oninput="updateExamLiveCalc()" class="ex-weight col-span-2 px-2 py-1.5 rounded surface-elevated border border-main text-xs text-main" />
+        <button type="button" onclick="this.parentElement.remove();updateExamLiveCalc()" class="col-span-1 text-muted hover:text-red-500 flex justify-center"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+      `;
+      container.appendChild(row);
+      lucide.createIcons();
+      updateExamLiveCalc();
+    }
+
+    function readExamRows() {
+      return [...document.querySelectorAll('.exam-subj-row')].map(r => ({
+        name: r.querySelector('.ex-name').value.trim(),
+        correct: Number(r.querySelector('.ex-correct').value) || 0,
+        total: Number(r.querySelector('.ex-total').value) || 0,
+        weight: Number(r.querySelector('.ex-weight').value) || 1
+      })).filter(s => s.name);
+    }
+
+    function updateExamLiveCalc() {
+      const m = calcExamMetrics({ subjects: readExamRows() });
+      document.getElementById('examLiveCalc').innerHTML = `
+        <span class="text-muted">Pontuação ponderada:</span>
+        <span class="font-semibold text-[#0066cc] dark:text-[#60a5fa]">${m.weightedScore.toFixed(1)} pts ${m.weightedMax > 0 ? `(${m.pct.toFixed(1)}%)` : ''}</span>
+      `;
+    }
+
+    document.getElementById('examForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('examId').value;
+      const subjects = readExamRows();
+      if (!subjects.length) { showToast('Adicione pelo menos uma matéria.', 'error'); return; }
+      const payload = {
+        title: document.getElementById('examTitle').value.trim(),
+        date: document.getElementById('examDate').value,
+        board: document.getElementById('examBoard').value.trim(),
+        subjects
+      };
+      if (id) {
+        const ex = state.exams.find(x => x.id === id);
+        if (ex) Object.assign(ex, payload);
+        showToast('Simulado atualizado!', 'success');
+      } else {
+        state.exams.push({ id: uid(), ...payload });
+        showToast('Simulado salvo!', 'success');
+      }
+      saveState(); resetExamForm(); renderExams();
+    });
+
+    function resetExamForm() {
+      document.getElementById('examForm').reset();
+      document.getElementById('examId').value = '';
+      document.getElementById('examDate').value = toISODate(new Date());
+      document.getElementById('examFormTitle').textContent = 'Novo Simulado';
+      document.getElementById('examCancelBtn').classList.add('hidden');
+      document.getElementById('examSubjectsRows').innerHTML = '';
+      addExamSubjectRow();
+    }
+
+    function editExam(id) {
+      const ex = state.exams.find(x => x.id === id);
+      if (!ex) return;
+      document.getElementById('examId').value = ex.id;
+      document.getElementById('examTitle').value = ex.title;
+      document.getElementById('examDate').value = ex.date;
+      document.getElementById('examBoard').value = ex.board || '';
+      document.getElementById('examSubjectsRows').innerHTML = '';
+      ex.subjects.forEach(s => addExamSubjectRow(s));
+      document.getElementById('examFormTitle').textContent = 'Editar Simulado';
+      document.getElementById('examCancelBtn').classList.remove('hidden');
+    }
+
+    function deleteExam(id) {
+      state.exams = state.exams.filter(x => x.id !== id);
+      saveState(); renderExams(); showToast('Simulado excluído.');
+    }
+
+    function renderExams() {
+      const sorted = [...state.exams].sort((a, b) => b.date.localeCompare(a.date));
+      const listEl = document.getElementById('examsList');
+      listEl.innerHTML = sorted.map(ex => {
+        const m = calcExamMetrics(ex);
+        return `
+          <details class="surface-card border border-main rounded-xl shadow-sm overflow-hidden group">
+            <summary class="p-4 cursor-pointer flex flex-wrap items-center justify-between gap-3 hover:bg-[#f8fafc] dark:hover:bg-[#1c222d]/60 transition list-none">
+              <div>
+                <h4 class="text-sm font-semibold text-main">${escapeHtml(ex.title)}</h4>
+                <p class="text-[11px] text-muted">${formatDateBR(ex.date)} ${ex.board ? `• ${escapeHtml(ex.board)}` : ''}</p>
+              </div>
+              <div class="flex items-center gap-4 text-right">
+                <div>
+                  <p class="text-sm font-bold text-[#0066cc] dark:text-[#60a5fa]">${m.weightedScore.toFixed(1)} pts</p>
+                  <p class="text-[10px] text-muted">${m.rawCorrect}/${m.rawTotal} acertos (${m.pct.toFixed(1)}%)</p>
+                </div>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-muted"></i>
+              </div>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-main">
+              <table class="w-full text-left text-xs mb-3">
+                <thead>
+                  <tr class="text-muted border-b border-main">
+                    <th class="py-1.5 font-medium">Matéria</th>
+                    <th class="py-1.5 font-medium text-center">Acertos</th>
+                    <th class="py-1.5 font-medium text-center">Peso</th>
+                    <th class="py-1.5 font-medium text-right">Ponderada</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border-subtle)]">
+                  ${ex.subjects.map(s => `
+                    <tr>
+                      <td class="py-1.5 text-main">${escapeHtml(s.name)}</td>
+                      <td class="py-1.5 text-center text-muted">${s.correct}/${s.total || '-'}</td>
+                      <td class="py-1.5 text-center text-muted">${s.weight}</td>
+                      <td class="py-1.5 text-right font-medium text-main">${(s.correct * s.weight).toFixed(1)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+              <div class="flex justify-end gap-3 text-xs">
+                <button onclick="editExam('${ex.id}')" class="text-muted hover:text-main">Editar</button>
+                <button onclick="deleteExam('${ex.id}')" class="text-muted hover:text-red-500">Excluir</button>
+              </div>
+            </div>
+          </details>`;
+      }).join('') || `<div class="surface-card border border-main rounded-xl p-8 text-center text-xs text-muted">Nenhum simulado registrado ainda.</div>`;
+
+      const cc = getChartColors();
+      const asc = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
+      destroyChart('exams');
+      charts.exams = new Chart(document.getElementById('examsChart'), {
+        type: 'line',
+        data: {
+          labels: asc.map(e => e.title),
+          datasets: [{
+            label: 'Aproveitamento (%)',
+            data: asc.map(e => Number(calcExamMetrics(e).pct.toFixed(1))),
+            borderColor: cc.accent,
+            backgroundColor: cc.accentSoft,
+            fill: true, tension: 0.3, pointBackgroundColor: isDark() ? '#f1f5f9' : '#0052a3', pointRadius: 4
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: cc.tick } },
+            y: { beginAtZero: true, max: 100, grid: { color: cc.grid }, ticks: { color: cc.tick, callback: v => v + '%' } }
+          }
+        }
+      });
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. ANOTAÇÕES
+    // =========================================================================
+    document.getElementById('noteForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('noteId').value;
+      const payload = {
+        title: document.getElementById('noteTitle').value.trim(),
+        category: document.getElementById('noteCategory').value.trim(),
+        content: document.getElementById('noteContent').value.trim(),
+        pinned: document.getElementById('notePinned').checked,
+        updatedAt: toISODate(new Date())
+      };
+      if (id) {
+        const n = state.notes.find(x => x.id === id);
+        if (n) Object.assign(n, payload);
+        showToast('Anotação atualizada!');
+      } else {
+        state.notes.push({ id: uid(), ...payload });
+        showToast('Anotação criada!', 'success');
+      }
+      saveState(); resetNoteForm(); renderNotes();
+    });
+
+    function resetNoteForm() {
+      document.getElementById('noteForm').reset();
+      document.getElementById('noteId').value = '';
+      document.getElementById('noteFormTitle').textContent = 'Nova Anotação / Bizu';
+      document.getElementById('noteCancelBtn').classList.add('hidden');
+    }
+
+    function editNote(id) {
+      const n = state.notes.find(x => x.id === id);
+      if (!n) return;
+      document.getElementById('noteId').value = n.id;
+      document.getElementById('noteTitle').value = n.title;
+      document.getElementById('noteCategory').value = n.category;
+      document.getElementById('noteContent').value = n.content;
+      document.getElementById('notePinned').checked = !!n.pinned;
+      document.getElementById('noteFormTitle').textContent = 'Editar Anotação';
+      document.getElementById('noteCancelBtn').classList.remove('hidden');
+    }
+
+    function togglePinNote(id) {
+      const n = state.notes.find(x => x.id === id);
+      if (n) { n.pinned = !n.pinned; saveState(); renderNotes(); }
+    }
+
+    function deleteNote(id) {
+      state.notes = state.notes.filter(x => x.id !== id);
+      saveState(); renderNotes(); showToast('Anotação excluída.');
+    }
+
+    function renderNotes() {
+      const cats = [...new Set(state.notes.map(n => n.category))].sort();
+      const filterEl = document.getElementById('noteCategoryFilter');
+      const curCat = filterEl.value;
+      filterEl.innerHTML = `<option value="ALL">Todas as categorias</option>` + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (cats.includes(curCat)) filterEl.value = curCat;
+
+      const q = document.getElementById('noteSearch').value.toLowerCase().trim();
+      const selCat = filterEl.value;
+      const list = state.notes
+        .filter(n => (selCat === 'ALL' || n.category === selCat) && (!q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)))
+        .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updatedAt.localeCompare(a.updatedAt));
+
+      document.getElementById('notesList').innerHTML = list.map(n => `
+        <div class="surface-card border ${n.pinned ? 'border-[#0066cc] dark:border-[#3b82f6]' : 'border-main'} rounded-xl p-4 shadow-sm flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-semibold text-main">${escapeHtml(n.title)}</h4>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded surface-elevated border border-main text-[10px] text-muted">${escapeHtml(n.category)}</span>
+            </div>
+            <button onclick="togglePinNote('${n.id}')" class="${n.pinned ? 'text-[#0066cc] dark:text-[#60a5fa]' : 'text-muted hover:text-main'}" title="Fixar"><i data-lucide="pin" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-main opacity-90 whitespace-pre-line leading-relaxed flex-1">${escapeHtml(n.content)}</p>
+          <div class="pt-2 border-t border-main flex items-center justify-between text-[11px] text-muted">
+            <span>Atualizado: ${formatDateBR(n.updatedAt)}</span>
+            <div class="flex gap-2">
+              <button onclick="editNote('${n.id}')" class="hover:text-main">Editar</button>
+              <button onclick="deleteNote('${n.id}')" class="hover:text-red-500">Excluir</button>
+            </div>
+          </div>
+        </div>
+      `).join('') || `<div class="md:col-span-2 surface-card border border-main rounded-xl p-8 text-center text-xs text-muted">Nenhuma anotação encontrada.</div>`;
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 7. FINANÇAS PESSOAIS
+    // =========================================================================
+    document.getElementById('financeForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.transactions.push({
+        id: uid(),
+        desc: document.getElementById('finDesc').value.trim(),
+        amount: Number(document.getElementById('finAmount').value),
+        type: document.getElementById('finType').value,
+        category: document.getElementById('finCategory').value,
+        date: document.getElementById('finDate').value
+      });
+      saveState();
+      document.getElementById('finDesc').value = '';
+      document.getElementById('finAmount').value = '';
+      renderFinances();
+      showToast('Transação registrada!', 'success');
+    });
+
+    function deleteTransaction(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState(); renderFinances(); showToast('Transação removida.');
+    }
+
+    function renderFinances() {
+      const mFilter = document.getElementById('finMonthFilter').value;
+      const tFilter = document.getElementById('finTypeFilter').value;
+
+      const filtered = state.transactions
+        .filter(t => (!mFilter || t.date.startsWith(mFilter)) && (tFilter === 'ALL' || t.type === tFilter))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const income = state.transactions.filter(t => (!mFilter || t.date.startsWith(mFilter)) && t.type === 'income').reduce((a, b) => a + Number(b.amount), 0);
+      const expense = state.transactions.filter(t => (!mFilter || t.date.startsWith(mFilter)) && t.type === 'expense').reduce((a, b) => a + Number(b.amount), 0);
+      const balance = income - expense;
+
+      document.getElementById('financeCards').innerHTML = [
+        ['Saldo Total', formatCurrency(balance), balance >= 0 ? 'text-main' : 'text-red-500'],
+        ['Total de Entradas', formatCurrency(income), 'text-emerald-600 dark:text-emerald-400'],
+        ['Total de Saídas', formatCurrency(expense), 'text-red-600 dark:text-red-400']
+      ].map(([lbl, val, cls]) => `
+        <div class="surface-card border border-main rounded-xl p-4 shadow-sm">
+          <p class="text-xs text-muted">${lbl}</p>
+          <p class="text-xl font-bold mt-1 ${cls}">${val}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('financeTableBody').innerHTML = filtered.map(t => `
+        <tr class="hover:bg-[#f8fafc] dark:hover:bg-[#1c222d]/60">
+          <td class="py-2.5 pr-3 text-muted">${formatDateBR(t.date)}</td>
+          <td class="py-2.5 pr-3 font-medium text-main">${escapeHtml(t.desc)}</td>
+          <td class="py-2.5 pr-3 text-muted">${escapeHtml(t.category)}</td>
+          <td class="py-2.5 pr-3 text-right font-semibold ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">${t.type === 'income' ? '+' : '-'} ${formatCurrency(t.amount)}</td>
+          <td class="py-2.5 text-right"><button onclick="deleteTransaction('${t.id}')" class="text-muted hover:text-red-500">Excluir</button></td>
+        </tr>
+      `).join('') || `<tr><td colspan="5" class="py-4 text-center text-muted">Nenhuma transação encontrada.</td></tr>`;
+
+      const cc = getChartColors();
+      const byCat = {};
+      state.transactions
+        .filter(t => (!mFilter || t.date.startsWith(mFilter)) && t.type === 'expense')
+        .forEach(t => { byCat[t.category] = (byCat[t.category] || 0) + Number(t.amount); });
+      const labels = Object.keys(byCat);
+      const data = Object.values(byCat);
+      destroyChart('finance');
+      charts.finance = new Chart(document.getElementById('financeChart'), {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['Sem despesas'],
+          datasets: [{ data: data.length ? data : [0], backgroundColor: cc.accent, hoverBackgroundColor: cc.accentHover, borderRadius: 6, maxBarThickness: 40 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${formatCurrency(c.parsed.y)}` } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: cc.tick, font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: cc.grid }, ticks: { color: cc.tick, callback: v => 'R$ ' + v } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // MODAL & BACKUP
+    // =========================================================================
+    function openModal(title, html) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      const bd = document.getElementById('modalBackdrop');
+      bd.classList.remove('hidden'); bd.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const bd = document.getElementById('modalBackdrop');
+      bd.classList.add('hidden'); bd.classList.remove('flex');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kronoOS_backup_${toISODate(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exportado!', 'success');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.schedules || !parsed.revisions) throw new Error('Formato inválido');
+          state = parsed;
+          saveState();
+          renderTab(document.querySelector('.nav-item.active').dataset.tab);
+          showToast('Backup restaurado com sucesso!', 'success');
+        } catch (err) {
+          showToast('Erro ao importar backup JSON.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // =========================================================================
+    // INICIALIZAÇÃO
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Aplica o tema salvo (padrão: claro estilo TEC Concursos)
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+      applyTheme(savedTheme);
+
+      const todayISO = toISODate(new Date());
+      document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+      document.getElementById('studyDate').value = todayISO;
+      document.getElementById('examDate').value = todayISO;
+      document.getElementById('finDate').value = todayISO;
+      document.getElementById('revStartDate').value = todayISO;
+      document.getElementById('finMonthFilter').value = todayISO.slice(0, 7);
+
+      initRevDaysSelector();
+      addExamSubjectRow();
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('modalBackdrop').addEventListener('click', e => {
+        if (e.target.id === 'modalBackdrop') closeModal();
+      });
+
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
